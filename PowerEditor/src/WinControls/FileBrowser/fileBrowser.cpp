@@ -450,23 +450,24 @@ intptr_t CALLBACK FileBrowser::run_dlgProc(UINT message, WPARAM wParam, LPARAM l
 
 		case WM_CTLCOLOREDIT:
 		{
-			// Color the filter edit red when active text yields no results
+			// Color the filter edit red only when a filter search has actually been performed and yielded no results.
+			// Using _pActiveTreeView (set by filterAndSwitchView) instead of inspecting the edit text avoids spurious
+			// red coloring during dialog init, where paint can fire before the aux tree is fully realized.
 			if (reinterpret_cast<HWND>(lParam) == _hFilterEdit)
 			{
-				wchar_t text2search[MAX_PATH] = { '\0' };
-				::SendMessage(_hFilterEdit, WM_GETTEXT, MAX_PATH, reinterpret_cast<LPARAM>(text2search));
-				if (text2search[0] != L'\0' && !_treeViewSearchResult.getRoot())
+				auto hdc = reinterpret_cast<HDC>(wParam);
+				const bool noMatch = (_pActiveTreeView == &_treeViewSearchResult) && (_treeViewSearchResult.getRoot() == nullptr);
+				if (noMatch)
 				{
-					auto hdc = reinterpret_cast<HDC>(wParam);
 					if (NppDarkMode::isEnabled())
 						return NppDarkMode::onCtlColorError(hdc);
 					static HBRUSH hBrushNoMatch = ::CreateSolidBrush(RGB(255, 102, 102));
-					::SetTextColor(reinterpret_cast<HDC>(wParam), RGB(255, 255, 255));
-					::SetBkColor(reinterpret_cast<HDC>(wParam), RGB(255, 102, 102));
+					::SetTextColor(hdc, RGB(255, 255, 255));
+					::SetBkColor(hdc, RGB(255, 102, 102));
 					return reinterpret_cast<LRESULT>(hBrushNoMatch);
 				}
 				if (NppDarkMode::isEnabled())
-					return NppDarkMode::onCtlColorCtrl(reinterpret_cast<HDC>(wParam));
+					return NppDarkMode::onCtlColorCtrl(hdc);
 			}
 			break;
 		}
